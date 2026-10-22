@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minScore: 55,
   maxProposals: 12,
   webResearch: true,
-  model: "gpt-5.6-sol",
+  model: "", // 空なら自動(codex の一覧のいちばん新しいモデル。lib/codex-model.ts)
   notifyMac: true,
   lastRunAt: null,
   onboarded: false,
@@ -54,9 +54,14 @@ export const DEFAULT_PROFILE = `# 申請者プロフィール
 - 申請にかけられる時間の目安:
 `;
 
+/** 前に初期値として固定していたモデル。保存されていても「自動」として扱う(自分で入れたほかのモデルはそのまま使う) */
+const OLD_DEFAULT_MODELS = new Set(["gpt-5.6-sol"]);
+
 export function getSettings(): Settings {
   ensureAll();
-  return { ...DEFAULT_SETTINGS, ...readJSON<Partial<Settings>>(paths.settings, {}) };
+  const s = { ...DEFAULT_SETTINGS, ...readJSON<Partial<Settings>>(paths.settings, {}) };
+  if (OLD_DEFAULT_MODELS.has(s.model)) s.model = "";
+  return s;
 }
 
 export function saveSettings(patch: Partial<Settings>): Settings {

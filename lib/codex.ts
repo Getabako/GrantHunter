@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { latestCodexModel } from "./codex-model";
 
 export type CodexOptions = {
   model?: string;
@@ -17,11 +18,12 @@ export type CodexOptions = {
   onLog?: (line: string) => void;
 };
 
-const DEFAULT_MODEL = process.env.GRANTHUNTER_MODEL || "gpt-5.6-sol";
+/** 使うたびに codex の一覧のいちばん上を選ぶ(環境変数で固定もできる) */
+const defaultModel = () => process.env.GRANTHUNTER_MODEL || latestCodexModel();
 
 /** codex exec を1回走らせ、最終メッセージを文字列で返す */
 export async function codexRun(prompt: string, opts: CodexOptions = {}): Promise<string> {
-  const model = opts.model || DEFAULT_MODEL;
+  const model = opts.model || defaultModel();
   const effort = opts.effort || "medium";
   const timeoutMs = opts.timeoutMs ?? 20 * 60_000;
   const tmp = mkdtempSync(path.join(tmpdir(), "granthunter-"));

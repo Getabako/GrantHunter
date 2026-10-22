@@ -415,7 +415,7 @@ export default function Page() {
               </label>
               <label>
                 <div className="font-semibold mb-1">Codex モデル</div>
-                <input value={settings.model} onChange={(e) => saveSettings({ model: e.target.value })} />
+                <input value={settings.model} placeholder="空なら自動（codex の一覧のいちばん新しいモデル）" onChange={(e) => saveSettings({ model: e.target.value })} />
               </label>
             </div>
             <label className="flex items-center gap-3">
