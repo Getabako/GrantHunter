@@ -70,7 +70,7 @@ fi
 [[ -x /usr/local/bin/brew ]] && eval "$(/usr/local/bin/brew shellenv)"
 __missing=""
 if command -v node >/dev/null 2>&1; then
-  [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt 20 ] && __missing="$__missing Node.js(20以上に更新を)"
+  [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt 24 ] && __missing="$__missing Node.js(24以上に更新を)"
 else
   __missing="$__missing Node.js"
 fi

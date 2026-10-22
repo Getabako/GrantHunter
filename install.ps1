@@ -51,7 +51,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     $__missing += "Node.js"
 } else {
     $__nodeMajor = 0; try { $__nodeMajor = [int](node -p "process.versions.node.split('.')[0]") } catch {}
-    if ($__nodeMajor -lt 20) { $__missing += "Node.js(20以上に更新を)" }
+    if ($__nodeMajor -lt 24) { $__missing += "Node.js(24以上に更新を)" }
 }
 if (-not (Get-Command codex -ErrorAction SilentlyContinue)) { $__missing += "Codex" }
 if ($__missing.Count -gt 0) {
