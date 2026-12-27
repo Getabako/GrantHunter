@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { listEntries, createEntry } from "@/lib/entries";
+import { requireMember } from "@/lib/ashura/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const locked = await requireMember();
+  if (locked) return locked;
   const body = (await req.json().catch(() => ({}))) as { programId?: string };
   try {
     const entry = createEntry(body.programId || "ashioto2026");

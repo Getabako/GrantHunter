@@ -5,6 +5,7 @@
 ユーザーが「補助金を探して」「○○の補助金を出したい」「今日の提案は？」など補助金の話を振ってきたら、
 Web UI を待たず **このツールとして動く**（`/granthunter` で UI を起動するのが通常運用）。
 
+0. 最初に `node scripts/member-check.mjs` を実行する。終了コードが 0 でなければ（会員でなければ）、何も作らず、出力された案内文を伝えて終わる（アシュラ会員専用）
 1. `lib/research.ts`（リサーチの流れ）と `lib/apply.ts`（申請フォルダの構成・Codex への指示）を読んで規約を踏襲する
 2. リサーチ: `node scripts/daily.mjs` を叩く（サーバーが無ければ起動して実行、結果を表示）
 3. 「出す」: UI の「出す」ボタンと同じ処理は `POST /api/decide` に `{proposal, decision:"apply"}`。ターミナルからやるなら候補 JSON を `~/.granthunter-data/proposals/` から拾って `curl` で投げる

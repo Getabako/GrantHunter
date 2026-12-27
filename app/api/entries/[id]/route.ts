@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getEntry, saveEntry, removeEntry } from "@/lib/entries";
 import type { Answers } from "@/lib/programs/types";
+import { requireMember } from "@/lib/ashura/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ export async function GET(_req: Request, ctx: Ctx) {
 }
 
 export async function PUT(req: Request, ctx: Ctx) {
+  const locked = await requireMember();
+  if (locked) return locked;
   const { id } = await ctx.params;
   const body = (await req.json().catch(() => ({}))) as { answers?: Answers };
   const entry = saveEntry(id, body.answers ?? {});

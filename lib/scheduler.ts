@@ -4,6 +4,7 @@
 import { getSettings } from "./settings";
 import { runResearch, researchJob } from "./research";
 import { today } from "./paths";
+import { memberLicense } from "./ashura/guard";
 
 const g = globalThis as unknown as { __ghSched?: NodeJS.Timeout };
 
@@ -23,6 +24,8 @@ async function tick() {
     if (hhmm < s.dailyTime) return;
     const ranToday = s.lastRunAt && s.lastRunAt.slice(0, 10) === today();
     if (ranToday) return;
+    // アシュラ会員専用: 会員でないときは定時リサーチを走らせない
+    if ((await memberLicense()).mode !== "full") return;
     console.log("[granthunter] 定時リサーチを開始");
     await runResearch("daily");
   } catch (e) {

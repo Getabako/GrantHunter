@@ -39,6 +39,11 @@ async function ensureServer() {
 async function main() {
   await ensureServer();
   const start = await fetch(`${BASE}/api/research`, { method: "POST" }).then((r) => r.json());
+  if (start.locked) {
+    // アシュラ会員専用: 会員でないときはリサーチしない
+    console.error(start.error);
+    process.exit(1);
+  }
   if (start.error) {
     console.log(start.error);
   }

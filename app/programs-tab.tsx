@@ -112,12 +112,19 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(async () => {
         setSaveState("saving");
-        await fetch(`/api/entries/${entry.id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ answers: next }) });
+        const r = await fetch(`/api/entries/${entry.id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ answers: next }) });
+        if (!r.ok) {
+          // 会員専用などで保存を断られたとき
+          const j = await r.json().catch(() => ({}));
+          setSaveState("dirty");
+          say(j.error || "保存できませんでした");
+          return;
+        }
         setSaveState("saved");
         loadEntries(programId);
       }, 800);
     },
-    [entry, programId, loadEntries]
+    [entry, programId, loadEntries, say]
   );
 
   function setAnswer(id: string, v: string | string[]) {
@@ -130,7 +137,11 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
     if (!entry) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     setSaveState("saving");
-    await fetch(`/api/entries/${entry.id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ answers }) });
+    const r = await fetch(`/api/entries/${entry.id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ answers }) });
+    if (!r.ok) {
+      setSaveState("dirty");
+      return;
+    }
     setSaveState("saved");
   }
 

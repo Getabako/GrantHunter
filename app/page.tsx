@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ProposalDay, Proposal, ApplicationStatus, Settings, ResearchJob } from "@/lib/types";
 import { ProgramsTab } from "./programs-tab";
+import { MemberBanner } from "./member-banner";
 
 type Tab = "proposals" | "applications" | "programs" | "profile" | "settings";
 
@@ -141,7 +142,10 @@ export default function Page() {
   const [openLog, setOpenLog] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [forceForm, setForceForm] = useState(false);
-  const showForm = !!settings && (!settings.onboarded || forceForm);
+  // 会員でないとき（mode が full 以外）は、作る・変える操作が断られる。上に「会員専用」の案内を出す
+  const [license, setLicense] = useState<{ mode: string; message: string; joinUrl?: string } | null>(null);
+  const locked = !!license && license.mode !== "full";
+  const showForm = !!settings && !locked && (!settings.onboarded || forceForm);
 
   const load = useCallback(async () => {
     const [p, j, a, s, pr] = await Promise.all([
@@ -156,6 +160,10 @@ export default function Page() {
     setApps(a.applications);
     setSettings(s);
     if (!profileDirty) setProfile(pr.profile);
+    fetch("/api/license")
+      .then((r) => r.json())
+      .then(setLicense)
+      .catch(() => {});
   }, [profileDirty]);
 
   useEffect(() => {
@@ -203,15 +211,27 @@ export default function Page() {
 
   async function saveProfile() {
     setBusy("profile");
-    await fetch("/api/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ profile }) });
-    setProfileDirty(false);
+    const r = await fetch("/api/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ profile }) });
     setBusy(null);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      say(j.error || "保存できませんでした");
+      load();
+      return;
+    }
+    setProfileDirty(false);
     say("プロフィールを保存しました。次のリサーチから反映されます");
   }
 
   async function saveSettings(patch: Partial<Settings>) {
     const r = await fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) });
-    setSettings(await r.json());
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      say(j.error || "保存できませんでした");
+      load();
+      return;
+    }
+    setSettings(j);
   }
 
   async function openFolder(folder: string) {
@@ -224,6 +244,8 @@ export default function Page() {
         <h1 className="text-3xl font-bold">Grant Hunter</h1>
         <p className="muted mt-1">自分の事業と生活に合う補助金を毎日探し、出すと決めたら書類一式を1フォルダに作り切る。</p>
       </header>
+
+      {locked && <MemberBanner joinUrl={license?.joinUrl} onActivated={load} />}
 
       <nav className="flex flex-wrap gap-2 mb-6">
         {(
