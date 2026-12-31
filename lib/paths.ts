@@ -37,6 +37,30 @@ export const paths = {
   },
 };
 
+/** 画面に出す用の短い場所（ユーザー名の入った長い道のりを出さない） */
+export function displayPath(p: string): string {
+  const abs = path.resolve(p);
+  const desktop = path.join(os.homedir(), "Desktop");
+  if (abs === desktop || abs.startsWith(desktop + path.sep)) {
+    return ["デスクトップ", ...abs.slice(desktop.length).split(path.sep).filter(Boolean)].join(" › ");
+  }
+  // 置き場所を変えているときは、申請フォルダの名前から先だけを出す
+  const root = path.resolve(APPS_ROOT);
+  if (abs === root || abs.startsWith(root + path.sep)) {
+    return [path.basename(root), ...abs.slice(root.length).split(path.sep).filter(Boolean)].join(" › ");
+  }
+  return path.basename(abs);
+}
+
+/** 文章の中に混ざったフォルダの場所を、短い呼び名に置きかえる */
+export function hidePaths(s: string): string {
+  if (!s) return s;
+  let out = s.split(APPS_ROOT).join("申請フォルダ");
+  out = out.split(ROOT).join("保存フォルダ");
+  out = out.split(os.homedir()).join("ホーム");
+  return out.replace(/\/(Users|home)\/[^\/\s"'`)）】]+/g, "ホーム").replace(/[A-Za-z]:\\Users\\[^\\\s"'`)）】]+/g, "ホーム");
+}
+
 export function ensureDir(p: string) {
   fs.mkdirSync(p, { recursive: true });
 }

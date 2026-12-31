@@ -7,10 +7,10 @@ import path from "node:path";
 import AdmZip from "adm-zip";
 import { codexRun } from "./codex";
 import { getSubsidyDetail, htmlToText } from "./jgrants";
-import { paths, ensureDir, sanitizeName, writeJSON, readJSON, today } from "./paths";
+import { paths, ensureDir, sanitizeName, writeJSON, readJSON, today, displayPath, hidePaths } from "./paths";
 import { getProfile, getSettings, setDecision } from "./settings";
 import { notify } from "./notify";
-import type { ApplicationStatus, Candidate, JgDetail, Proposal } from "./types";
+import type { ApplicationStatus, ApplicationView, Candidate, DocFile, JgDetail, Proposal } from "./types";
 
 const g = globalThis as unknown as { __ghApps?: Map<string, ApplicationStatus> };
 function jobs(): Map<string, ApplicationStatus> {
@@ -131,14 +131,17 @@ ${hasForms ? "" : `3'. 03_申請様式_原本 が空なので、ライブ Web �
 - 要項に「対象外」と書かれている使い道を提案しない。要件を満たさない可能性があれば README の冒頭に太字で警告する。
 - 日本語で、公的書類の文体（です・ます / である を様式に合わせる）。
 - 04_作成書類/ 以外のファイルは変更しない（原本は必ず残す）。
-- 途中でエラーが出ても止まらず、できる範囲で最後まで作る。`;
+- 途中でエラーが出ても止まらず、できる範囲で最後まで作る。
+- 書類の中に、このパソコンのフォルダの場所（/Users/… や C:\\Users\\… で始まる道のり）やユーザー名を書かない。ファイルは「04_作成書類 の 事業計画書.md」のように名前だけで指す。
+- 書類は申請者本人が読む。道具の使い方の案内（「起動して」など）や、作業の途中経過・コマンドの記録は書類に書かない。
+- 「採択されます」「必ずもらえます」のような、結果を約束する言い方をしない。README.md の最初に「金額・締切・条件は変わるので、提出前に最新の公募要領で確かめる」と 1 行入れる。`;
 }
 
 /** 「出す」= 申請フォルダを作って Codex に書類を作らせる。バックグラウンドで走る。 */
-export function startApplication(c: Candidate, p?: Proposal): ApplicationStatus {
+export function startApplication(c: Candidate, p?: Proposal, reuseFolder?: string): ApplicationStatus {
   ensureDir(paths.appsRoot);
   const folderName = `${today().replace(/-/g, "")}_${sanitizeName(c.title, 40)}`;
-  const folder = path.join(paths.appsRoot, folderName);
+  const folder = reuseFolder ?? path.join(paths.appsRoot, folderName);
   ensureDir(folder);
 
   const st: ApplicationStatus = {
@@ -196,7 +199,7 @@ export function startApplication(c: Candidate, p?: Proposal): ApplicationStatus 
         model: settings.model,
         timeoutMs: 40 * 60_000,
         onLog: (line) => {
-          if (line.length < 200 && !/^\s*[{}\[\]]/.test(line)) {
+          if (line.length < 200 && !/^\s*[{}\[\]]/.test(line) && !/^hook:/.test(line)) {
             st.log.push(`  ${line}`);
             if (st.log.length > 400) st.log.shift();
           }
@@ -224,7 +227,13 @@ export function listApplications(): ApplicationStatus[] {
   for (const name of fs.readdirSync(paths.appsRoot)) {
     const dir = path.join(paths.appsRoot, name);
     const st = readJSON<ApplicationStatus | null>(statusFile(dir), null);
-    if (st) map.set(st.folder, st);
+    if (!st) continue;
+    // 作っている途中でアプリを閉じたものは、いつまでも「作成中」のままにしない
+    if ((st.state === "preparing" || st.state === "drafting") && !jobs().has(st.id)) {
+      st.state = "error";
+      st.message = "途中で止まりました（作っている間にアプリが閉じられました）";
+    }
+    map.set(st.folder, st);
   }
   for (const st of jobs().values()) map.set(st.folder, st);
   return [...map.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -232,4 +241,112 @@ export function listApplications(): ApplicationStatus[] {
 
 export function getApplication(id: string): ApplicationStatus | null {
   return jobs().get(id) ?? listApplications().find((a) => a.id === id) ?? null;
+}
+
+// ---------- できあがった書類を画面で見る ----------
+
+const DOC_ORDER = ["README", "事業計画書", "申請理由書", "経費明細", "チェックリスト", "要確認事項"];
+const DOC_LABEL: Record<string, string> = { README: "はじめに" };
+
+function docsDir(folder: string) {
+  return path.join(folder, "04_作成書類");
+}
+
+function docKind(name: string): DocFile["kind"] {
+  const ext = path.extname(name).toLowerCase();
+  if (ext === ".md" || ext === ".txt") return "文章";
+  if (ext === ".docx" || ext === ".doc") return "Word";
+  if (ext === ".xlsx" || ext === ".xls" || ext === ".csv") return "Excel";
+  if (ext === ".pdf") return "PDF";
+  return "そのほか";
+}
+
+/** 04_作成書類 の中のファイル（1 段下のフォルダまで）。読める文章を先に、決まった順で並べる */
+export function listDocs(folder: string): DocFile[] {
+  const root = docsDir(folder);
+  if (!fs.existsSync(root)) return [];
+  const names: string[] = [];
+  const walk = (dir: string, rel: string, depth: number) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith("_") || e.name.startsWith(".") || e.name.startsWith("~$")) continue;
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        // 写しの資料フォルダ（01_募集要項 など）は並べない
+        if (depth < 1 && !/^\d\d_/.test(e.name)) walk(path.join(dir, e.name), r, depth + 1);
+      } else if (e.isFile()) names.push(r);
+    }
+  };
+  try {
+    walk(root, "", 0);
+  } catch {}
+  const rank = (n: string) => {
+    const base = path.basename(n, path.extname(n));
+    const i = DOC_ORDER.indexOf(base);
+    return i >= 0 ? i : DOC_ORDER.length;
+  };
+  return names
+    .map((name) => {
+      const base = path.basename(name, path.extname(name));
+      const kind = docKind(name);
+      return { name, label: DOC_LABEL[base] ?? base.replace(/_/g, " "), kind, readable: kind === "文章" };
+    })
+    .sort((a, b) => Number(b.readable) - Number(a.readable) || rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, "ja"));
+}
+
+/** 文章の書類 1 つの中身（フォルダの場所は短い呼び名に置きかえる） */
+export function readDoc(folder: string, name: string): string | null {
+  const root = path.resolve(docsDir(folder));
+  const file = path.resolve(root, name);
+  if (!file.startsWith(root + path.sep)) return null;
+  if (docKind(file) !== "文章" || !fs.existsSync(file)) return null;
+  try {
+    // 書類の名前の後ろの「.md」は、読む人には要らないので出さない
+    return hidePaths(fs.readFileSync(file, "utf8").slice(0, 400_000)).replace(/\.md(?=[」』`\s、。）)]|$)/gm, "");
+  } catch {
+    return null;
+  }
+}
+
+/** 文章の中の「要確認」の数 */
+function countTodo(folder: string, docs: DocFile[]): number {
+  let n = 0;
+  for (const d of docs) {
+    if (!d.readable || path.basename(d.name, path.extname(d.name)) === "要確認事項") continue;
+    try {
+      n += (fs.readFileSync(path.join(docsDir(folder), d.name), "utf8").match(/【要確認/g) || []).length;
+    } catch {}
+  }
+  return n;
+}
+
+/** 画面に渡す一覧（場所は短く、記録の中の道のりも隠す） */
+export function listApplicationViews(): ApplicationView[] {
+  return listApplications().map((st) => {
+    const docs = st.state === "done" ? listDocs(st.folder) : [];
+    return {
+      ...st,
+      message: hidePaths(st.message),
+      log: st.log.map(hidePaths),
+      folderLabel: displayPath(st.folder),
+      docCount: docs.length,
+      todoCount: docs.length ? countTodo(st.folder, docs) : 0,
+    };
+  });
+}
+
+/** うまく作れなかったものを、同じフォルダでもう一度作る */
+export function retryApplication(id: string): ApplicationStatus | null {
+  const st = getApplication(id);
+  if (!st || st.id.startsWith("entry:")) return null;
+  if ((st.state === "preparing" || st.state === "drafting") && jobs().has(st.id)) return st;
+  const c: Candidate = {
+    id: st.id,
+    source: st.id.startsWith("web:") ? "web" : "jgrants",
+    title: st.title,
+    url: st.url,
+    area: null,
+    maxLimit: null,
+    deadline: st.deadline,
+  };
+  return startApplication(c, undefined, st.folder);
 }

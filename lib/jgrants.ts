@@ -75,9 +75,10 @@ export async function collectCandidates(
   keywords: string[],
   prefectures: string[],
   log: (s: string) => void = () => {}
-): Promise<{ candidates: Candidate[]; fetched: number }> {
+): Promise<{ candidates: Candidate[]; fetched: number; down: boolean }> {
   const seen = new Map<string, Candidate>();
   let fetched = 0;
+  let failed = 0;
   for (const kw of keywords) {
     try {
       const list = await searchSubsidies(kw);
@@ -92,10 +93,12 @@ export async function collectCandidates(
       }
       log(`「${kw}」: ${list.length}件中 ${kept}件を追加`);
     } catch (e) {
-      log(`「${kw}」: 取得失敗 (${(e as Error).message})`);
+      failed++;
+      log(`「${kw}」: つながりませんでした (${(e as Error).message})`);
     }
   }
-  return { candidates: [...seen.values()], fetched };
+  // どの言葉でもつながらなかったときは、国のサイトが止まっているとみなす
+  return { candidates: [...seen.values()], fetched, down: keywords.length > 0 && failed === keywords.length };
 }
 
 /** HTML の detail をざっくりテキスト化 */

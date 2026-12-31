@@ -5,6 +5,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Answers, EntryDoc, EntrySummary, ProgramInfo, Question } from "@/lib/programs/types";
+import { Icon, Spinner } from "./icons";
+
+/** 英語まじりの原因の行は出さず、日本語の案内だけにする */
+function friendly(err: string | undefined, fallback: string) {
+  return err && /会員/.test(err) ? err : fallback;
+}
 
 type JobView = { jobId: string; state: "running" | "done" | "error"; text: string; log: string[] };
 
@@ -55,6 +61,8 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
   const [review, setReview] = useState<JobView | null>(null);
   const [judge, setJudge] = useState<JobView | null>(null);
   const [exporting, setExporting] = useState(false);
+  // 消すときは小窓を出さず、同じボタンをもう一度押して確かめる
+  const [armed, setArmed] = useState<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const program = programs.find((p) => p.id === programId) ?? null;
 
@@ -81,7 +89,7 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
 
   async function openEntry(id: string) {
     const r = await fetch(`/api/entries/${id}`).then((x) => x.json());
-    if (r.error) return say(r.error);
+    if (r.error) return say(friendly(r.error, "書類を開けませんでした"));
     setEntry(r.entry);
     setAnswers(r.entry.answers ?? {});
     setAssist({});
@@ -92,13 +100,18 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
 
   async function newEntry() {
     const r = await fetch("/api/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ programId }) }).then((x) => x.json());
-    if (r.error) return say(r.error);
+    if (r.error) return say(friendly(r.error, "新しく作れませんでした。もう一度お試しください"));
     await loadEntries(programId);
     openEntry(r.entry.id);
   }
 
-  async function deleteEntry(id: string, title: string) {
-    if (!confirm(`「${title}」を削除しますか？`)) return;
+  async function deleteEntry(id: string) {
+    if (armed !== id) {
+      setArmed(id);
+      setTimeout(() => setArmed((a) => (a === id ? null : a)), 4000);
+      return;
+    }
+    setArmed(null);
     await fetch(`/api/entries/${id}`, { method: "DELETE" });
     if (entry?.id === id) setEntry(null);
     loadEntries(programId);
@@ -117,7 +130,7 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
           // 会員専用などで保存を断られたとき
           const j = await r.json().catch(() => ({}));
           setSaveState("dirty");
-          say(j.error || "保存できませんでした");
+          say(friendly(j.error, "保存できませんでした"));
           return;
         }
         setSaveState("saved");
@@ -169,7 +182,7 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
     await flushSave();
     const draft = String(answers[q.id] ?? "");
     const r = await fetch("/api/entries/assist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ entryId: entry.id, questionId: q.id, draft }) }).then((x) => x.json());
-    if (r.error) return say(r.error);
+    if (r.error) return say(friendly(r.error, "AI を呼び出せませんでした。もう一度お試しください"));
     setAssist((prev) => ({ ...prev, [q.id]: { jobId: r.jobId, state: "running", text: "", log: [] } }));
   }
 
@@ -177,7 +190,7 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
     if (!entry) return;
     await flushSave();
     const r = await fetch(`/api/entries/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ entryId: entry.id }) }).then((x) => x.json());
-    if (r.error) return say(r.error);
+    if (r.error) return say(friendly(r.error, "AI を呼び出せませんでした。もう一度お試しください"));
     const view: JobView = { jobId: r.jobId, state: "running", text: "", log: [] };
     if (kind === "review") setReview(view);
     else setJudge(view);
@@ -193,12 +206,12 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
       body: JSON.stringify({ review: review?.state === "done" ? review.text : undefined, judge: judge?.state === "done" ? judge.text : undefined }),
     }).then((x) => x.json());
     setExporting(false);
-    if (r.error) return say(r.error);
-    say(`申請フォルダに書き出しました: ${r.application.folder}`);
+    if (r.error) return say(friendly(r.error, "書き出せませんでした。もう一度お試しください"));
+    say("書き出しました。「書類」に並びます");
     onExported();
   }
 
-  if (!program) return <div className="card px-6 py-8 text-center muted">プログラム定義を読み込み中…</div>;
+  if (!program) return <div className="card px-6 py-8 text-center muted">読みこんでいます</div>;
 
   const visibleQs = program.questions.filter((q) => visible(q, answers));
   const requiredQs = visibleQs.filter((q) => q.required);
@@ -208,7 +221,7 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
 
   return (
     <section className="space-y-5">
-      <div className="card px-6 py-5">
+      <div className="card px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex-1 min-w-[16rem]">
             {programs.length > 1 && (
@@ -222,17 +235,17 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
             <p className="mt-1">{program.subtitle}</p>
             <div className="muted mt-2 text-sm">{fmtDeadline(program.deadline)}</div>
           </div>
-          <a className="btn" href={program.url} target="_blank" rel="noreferrer">公式情報</a>
+          <a className="btn btn-sm" href={program.url} target="_blank" rel="noreferrer"><Icon name="out" size={18} />公式ページ</a>
         </div>
       </div>
 
       <div className="card px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <h3 className="text-xl font-bold">応募書類</h3>
-          <button className="btn btn-primary" onClick={newEntry}>新しく作る</button>
+          <button className="btn btn-primary" onClick={newEntry}><Icon name="plus" size={20} />新しく作る</button>
         </div>
         {entries.length === 0 ? (
-          <div className="muted">まだ書類はありません。「新しく作る」から始めてください。</div>
+          <div className="muted">まだ書類はありません。「新しく作る」から始めます。</div>
         ) : (
           <ul className="divide-y" style={{ borderColor: "var(--line)" }}>
             {entries.map((e) => (
@@ -242,8 +255,8 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
                   <span className="muted text-sm ml-3">更新 {new Date(e.updatedAt).toLocaleString("ja-JP")}</span>
                 </button>
                 <div className="flex gap-2">
-                  <button className="btn" onClick={() => openEntry(e.id)}>開く</button>
-                  <button className="btn btn-ghost" onClick={() => deleteEntry(e.id, e.title)}>削除</button>
+                  <button className="btn btn-sm" onClick={() => openEntry(e.id)}><Icon name="pen" size={18} />開く</button>
+                  <button className={`btn btn-sm ${armed === e.id ? "btn-warn" : "btn-ghost"}`} onClick={() => deleteEntry(e.id)}><Icon name="trash" size={18} />{armed === e.id ? "もう一度で消す" : "消す"}</button>
                 </div>
               </li>
             ))}
@@ -258,7 +271,7 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
               <div className="flex-1 min-w-[14rem]">
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-semibold">必須項目 {doneCount} / {requiredQs.length}</span>
-                  <span className="muted">{saveState === "saved" ? "保存済み" : saveState === "saving" ? "保存中…" : "未保存の変更あり"}</span>
+                  <span className="muted">{saveState === "saved" ? "保存しました" : saveState === "saving" ? "保存しています" : "まだ保存していません"}</span>
                 </div>
                 <div className="mt-1 h-2 rounded-full" style={{ background: "var(--accent-soft)" }}>
                   <div className="h-2 rounded-full" style={{ width: `${pct}%`, background: "var(--accent)", transition: "width 0.3s" }} />
@@ -266,13 +279,13 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
               </div>
               <div className="flex flex-wrap gap-2">
                 <button className="btn" onClick={() => runWhole("review")} disabled={review?.state === "running"}>
-                  {review?.state === "running" ? "レビュー中…" : "採択レビュー"}
+                  {review?.state === "running" ? "読んでいます" : "AI に見てもらう"}
                 </button>
                 <button className="btn" onClick={() => runWhole("judge")} disabled={judge?.state === "running"}>
-                  {judge?.state === "running" ? "採点中…" : "審査員採点"}
+                  {judge?.state === "running" ? "採点しています" : "AI に採点してもらう"}
                 </button>
                 <button className="btn btn-primary" onClick={exportEntry} disabled={exporting}>
-                  {exporting ? "書き出し中…" : "申請フォルダに書き出す"}
+                  {exporting ? "書き出しています" : "書類にして保存"}
                 </button>
               </div>
             </div>
@@ -304,8 +317,8 @@ export function ProgramsTab({ say, onExported }: { say: (m: string) => void; onE
 
           {(review || judge) && (
             <div className="grid gap-5 lg:grid-cols-2">
-              {review && <ResultCard title="採択レビュー" job={review} />}
-              {judge && <ResultCard title="審査員採点（100点満点）" job={judge} />}
+              {review && <ResultCard title="AI が見た結果" job={review} />}
+              {judge && <ResultCard title="AI の採点（100点満点）" job={judge} />}
             </div>
           )}
         </>
@@ -380,12 +393,12 @@ function QuestionField({
 
       {(q.minChars || q.assist) && (
         <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
-          <span className={`text-sm ${short ? "text-red-600" : "muted"}`}>
+          <span className={`text-sm ${short ? "chip warn" : "muted"}`}>
             {q.minChars ? `${len} 文字 / 最低 ${q.minChars} 文字` : q.type === "textarea" ? `${len} 文字` : ""}
           </span>
           {q.assist && (
             <button className="btn" onClick={onAssist} disabled={job?.state === "running"}>
-              {job?.state === "running" ? "AI が作成中…" : "AIで補完・ブラッシュアップ"}
+              {job?.state === "running" ? "AI が書いています" : "AI に書いてもらう"}
             </button>
           )}
         </div>
@@ -395,11 +408,11 @@ function QuestionField({
         <div className="mt-3 rounded-xl px-4 py-3" style={{ background: "var(--accent-soft)" }}>
           {job.state === "running" && (
             <div>
-              <div className="font-semibold">AI が回答案を書いています…（1〜3分）</div>
-              {job.log.length > 0 && <pre className="log mt-2" style={{ background: "var(--card)", maxHeight: "8rem" }}>{job.log.slice(-6).join("\n")}</pre>}
+              <div className="font-semibold flex items-center gap-2"><Spinner size={18} />AI が回答案を書いています（1〜3分）</div>
+
             </div>
           )}
-          {job.state === "error" && <div className="text-red-600">エラー: {job.text}</div>}
+          {job.state === "error" && <div className="note"><Icon name="alert" size={20} /><span>うまく作れませんでした。少し待ってから、もう一度お試しください。</span></div>}
           {job.state === "done" && (
             <div>
               <div className="font-semibold mb-1">AI の回答案（{job.text.length} 文字）</div>
@@ -421,11 +434,10 @@ function ResultCard({ title, job }: { title: string; job: JobView }) {
       <h3 className="text-xl font-bold mb-2">{title}</h3>
       {job.state === "running" && (
         <div>
-          <div className="muted">AI が読んでいます…（1〜3分）</div>
-          {job.log.length > 0 && <pre className="log mt-2" style={{ maxHeight: "8rem" }}>{job.log.slice(-6).join("\n")}</pre>}
+          <div className="muted flex items-center gap-2"><Spinner size={18} />AI が読んでいます（1〜3分）</div>
         </div>
       )}
-      {job.state === "error" && <div className="text-red-600">エラー: {job.text}</div>}
+      {job.state === "error" && <div className="note"><Icon name="alert" size={20} /><span>うまく作れませんでした。少し待ってから、もう一度お試しください。</span></div>}
       {job.state === "done" && <div className="md-lite whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: mdLite(job.text) }} />}
     </div>
   );

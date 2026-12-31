@@ -4,10 +4,19 @@
   --background: #f7f5ef;
   --foreground: #1d1b16;
   --card: #ffffff;
+  --field: #ffffff;
   --line: #e2ddd0;
+  --line-strong: #c9c2ae;
+  --edge: #b9b29d;
   --accent: #1f5f4a;
+  --accent-edge: #123b2e;
+  --on-accent: #ffffff;
   --accent-soft: #e4f0ea;
+  --soft: #efece2;
   --muted: #6b665a;
+  --warn: #b4530a;
+  --warn-soft: #fdebd3;
+  --ok: #1f7a4d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -15,10 +24,19 @@
     --background: #14130f;
     --foreground: #eae6da;
     --card: #1e1c17;
+    --field: #12110e;
     --line: #34312a;
+    --line-strong: #4a463c;
+    --edge: #0b0a08;
     --accent: #7fc9a8;
+    --accent-edge: #3f7f65;
+    --on-accent: #10231b;
     --accent-soft: #1f3a2f;
+    --soft: #2a2721;
     --muted: #a39d8e;
+    --warn: #f0a95b;
+    --warn-soft: #3d2c16;
+    --ok: #7fc9a8;
   }
 }
 
@@ -32,95 +50,277 @@ body {
   font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
   line-height: 1.9;
   letter-spacing: 0.04em;
+  line-break: strict;
+  overflow-wrap: anywhere;
 }
+/* 見出し・ボタン・短い案内は文節で折り返し、1 文字だけの行を作らない */
+h1, h2, h3, .btn, .tab, .choice, .note, .field-label, .phase, .sum, .fact, .muted { word-break: auto-phrase; }
 
 h1, h2, h3 {
   letter-spacing: 0.05em;
   line-height: 1.5;
+  text-wrap: balance;
 }
+p { text-wrap: pretty; }
 
+.ico { flex: none; display: inline-block; vertical-align: -0.2em; }
+.spin { animation: gh-spin 0.9s linear infinite; }
+@keyframes gh-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 入れ物（細い線だけ。影は付けない） ---------- */
 .card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
 }
 
+/* ---------- 押せるもの（色 + 下のふち。押すと沈む） ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
-  padding: 0.6em 1.2em;
-  border-radius: 10px;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 48px;
+  padding: 0.45em 1.1em;
+  border-radius: 12px;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.05em;
-  border: 1px solid var(--line);
+  line-height: 1.4;
+  white-space: nowrap;
+  border: 1.5px solid var(--line-strong);
   background: var(--card);
   color: var(--foreground);
+  box-shadow: 0 3px 0 var(--edge);
   cursor: pointer;
-  transition: opacity 0.15s;
+  transition: transform 0.05s, box-shadow 0.05s;
+  text-decoration: none;
 }
-.btn:hover { opacity: 0.85; }
-.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); }
+.btn:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--accent);
+  box-shadow: 0 3px 0 var(--accent-edge);
 }
-.btn-ghost { background: transparent; }
+.btn-primary:active:not(:disabled) { box-shadow: 0 0 0 var(--accent-edge); }
+.btn-ghost { color: var(--muted); }
+.btn-warn { background: var(--warn); color: #fff; border-color: var(--warn); box-shadow: 0 3px 0 #7a3806; }
+.btn-big { min-height: 58px; font-size: 1.12rem; padding: 0.5em 1.5em; }
+.btn-sm { min-height: 44px; font-size: 0.92rem; padding: 0.3em 0.9em; }
 
+/* 上の切りかえ（1 事業のこと・2 補助金・3 書類 ＋ そのほか） */
+.nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.nav-sub { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 0.6rem; }
 .tab {
-  padding: 0.7em 1.3em;
-  border-radius: 999px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1em;
+  min-height: 72px;
+  padding: 0.4em 0.3em;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  border: 1.5px solid var(--line-strong);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 3px 0 var(--edge);
   cursor: pointer;
+  position: relative;
+}
+.tab .num {
+  position: absolute; top: 6px; left: 8px;
+  width: 1.5em; height: 1.5em; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 0.8rem; line-height: 1; letter-spacing: 0;
+  background: var(--soft); color: var(--muted);
 }
 .tab.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+  transform: translateY(3px);
 }
+.tab.active .num { background: var(--on-accent); color: var(--accent); }
+.tab:disabled { opacity: 0.45; box-shadow: none; cursor: default; }
+.tab-sub { flex-direction: row; gap: 0.4em; min-height: 44px; padding: 0.2em 0.9em; font-size: 0.9rem; }
+.tab .dot { position: absolute; top: 6px; right: 8px; color: var(--warn); }
+.tab.active .dot { color: var(--on-accent); }
 
-.badge {
-  display: inline-block;
-  padding: 0.15em 0.7em;
-  border-radius: 999px;
+/* えらぶボタン（3 つから 1 つ） */
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.choice {
+  min-height: 52px; border-radius: 12px; font-weight: 700; font-size: 0.95rem; line-height: 1.35;
+  border: 1.5px solid var(--line-strong); background: var(--card); color: var(--foreground);
+  box-shadow: 0 3px 0 var(--edge); cursor: pointer; padding: 0.3em 0.2em;
+}
+.choice.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; transform: translateY(3px); }
+
+/* ---------- 押せないもの（平らな四角。影も線も付けない） ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.1em 0.6em;
+  border-radius: 6px;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.04em;
-  background: var(--accent-soft);
-  color: var(--accent);
+  line-height: 1.7;
+  white-space: nowrap;
+  background: var(--soft);
+  color: var(--muted);
 }
+.chip.green { background: var(--accent-soft); color: var(--accent); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.badge { display: inline-block; padding: 0.1em 0.6em; border-radius: 6px; font-size: 0.85rem; font-weight: 700; background: var(--soft); color: var(--muted); }
 
+.note {
+  display: flex; gap: 0.6em; align-items: flex-start;
+  padding: 0.7em 0.9em; border-radius: 8px;
+  background: var(--warn-soft); color: var(--foreground);
+  font-size: 0.95rem; line-height: 1.7;
+}
+.note .ico { color: var(--warn); margin-top: 0.2em; }
+.note.plain { background: var(--soft); }
+.note.plain .ico { color: var(--muted); }
+
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.fact { background: var(--soft); border-radius: 8px; padding: 0.45em 0.5em; text-align: center; line-height: 1.5; min-width: 0; }
+.fact .k { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 0.25em; }
+.fact .v { font-weight: 700; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact .s { font-size: 0.8rem; color: var(--muted); }
+.fact.warn { background: var(--warn-soft); }
+.fact.warn .v, .fact.warn .s { color: var(--warn); }
+
+.gauge { position: relative; width: 84px; height: 84px; flex: none; }
+.gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.gauge .txt { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.15; }
+.gauge .n { font-size: 1.5rem; font-weight: 800; letter-spacing: 0; }
+.gauge .l { font-size: 0.68rem; color: var(--muted); letter-spacing: 0.02em; }
+
+/* 待っている間の段階 */
+.phases { display: grid; gap: 0.35rem; }
+.phase { display: flex; align-items: center; gap: 0.6em; padding: 0.35em 0.7em; border-radius: 8px; color: var(--muted); }
+.phase.now { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.phase.done { color: var(--foreground); }
+.phase.done .ico { color: var(--ok); }
+.phase .ph-dot { width: 22px; height: 22px; display: grid; place-items: center; flex: none; }
+.phase .ph-dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); display: block; }
+
+.usebox { background: var(--accent-soft); border-radius: 8px; padding: 0.6em 0.8em; line-height: 1.75; }
+.usebox .k { font-size: 0.8rem; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 0.3em; }
+
+.sumrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.sum { border-radius: 10px; padding: 0.5em 0.7em; background: var(--accent-soft); display: flex; align-items: center; gap: 0.6em; line-height: 1.4; }
+.sum .n { white-space: nowrap; font-size: 1.7rem; font-weight: 800; letter-spacing: 0; color: var(--accent); }
+.sum .l { font-size: 0.85rem; }
+.sum.warn { background: var(--warn-soft); }
+.sum.warn .n { color: var(--warn); }
+
+/* ---------- 入力欄（中が白く、内側にへこむ） ---------- */
 textarea, input, select {
   font-size: 1rem;
   line-height: 1.8;
   letter-spacing: 0.03em;
-  padding: 0.7em 0.9em;
-  border: 1px solid var(--line);
+  padding: 0.6em 0.85em;
+  border: 1.5px solid var(--line-strong);
   border-radius: 10px;
-  background: var(--card);
+  background: var(--field);
   color: var(--foreground);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
   width: 100%;
+  min-height: 48px;
 }
+input[type="checkbox"], input[type="radio"] { width: 1.3rem; min-height: 0; height: 1.3rem; padding: 0; box-shadow: none; flex: none; accent-color: var(--accent); }
+input[type="range"] { padding: 0; box-shadow: none; border: 0; background: transparent; accent-color: var(--accent); }
+textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+::placeholder { color: #a8a294; }
+.field-label { font-weight: 700; display: flex; align-items: center; gap: 0.5em; margin-bottom: 0.25em; }
+.must { font-size: 0.75rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 0 0.45em; line-height: 1.7; }
+
+details.more > summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4em;
+  min-height: 44px; padding: 0.2em 0.9em; border-radius: 12px; font-weight: 700; font-size: 0.92rem;
+  border: 1.5px solid var(--line-strong); background: var(--card); box-shadow: 0 3px 0 var(--edge);
+}
+details.more > summary::-webkit-details-marker { display: none; }
+details.more[open] > summary { box-shadow: none; transform: translateY(3px); margin-bottom: 0.9rem; }
+details.more[open] > summary .ico { transform: rotate(180deg); }
 
 .log {
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   line-height: 1.6;
   letter-spacing: 0;
   white-space: pre-wrap;
-  background: var(--accent-soft);
-  border-radius: 10px;
-  padding: 0.9em 1.1em;
-  max-height: 22rem;
+  word-break: break-all;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 0.8em 1em;
+  max-height: 16rem;
   overflow: auto;
 }
 
 .muted { color: var(--muted); }
 
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  z-index: 50; width: max-content; max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 0.8em;
+  background: #25231d; color: #fff; border-radius: 10px; padding: 0.6em 1em; line-height: 1.6; font-size: 0.95rem;
+}
+
+/* ---------- できあがった書類（紙のように見せる） ---------- */
+.doctabs { display: flex; gap: 0.5rem; overflow-x: auto; padding: 2px 2px 6px; }
+.doctab {
+  flex: none; display: inline-flex; align-items: center; gap: 0.35em;
+  min-height: 44px; padding: 0.2em 0.85em; border-radius: 10px; font-weight: 700; font-size: 0.9rem; white-space: nowrap;
+  border: 1.5px solid var(--line-strong); background: var(--card); color: var(--foreground); box-shadow: 0 3px 0 var(--edge); cursor: pointer;
+}
+.doctab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; transform: translateY(3px); }
+.paper { background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.1rem 1.4rem; }
+.paper h1 { font-size: 1.3rem; font-weight: 800; margin: 0 0 0.7em; padding-bottom: 0.4em; border-bottom: 3px solid var(--accent); }
+.paper h2 { font-size: 1.12rem; font-weight: 800; margin: 1.5em 0 0.5em; padding-left: 0.6em; border-left: 6px solid var(--accent); }
+.paper h3 { font-size: 1.02rem; font-weight: 800; margin: 1.2em 0 0.3em; color: var(--accent); }
+.paper h4 { font-size: 1rem; font-weight: 700; margin: 1em 0 0.2em; }
+.paper p { margin: 0.5em 0; }
+.paper ul, .paper ol { margin: 0.4em 0; padding-left: 1.4em; }
+.paper ul { list-style: disc; }
+.paper ol { list-style: decimal; }
+.paper li { margin: 0.15em 0; }
+.paper li::marker { color: var(--accent); font-weight: 700; }
+.paper hr { border: 0; border-top: 1px solid var(--line); margin: 1.2em 0; }
+.paper blockquote { background: var(--soft); border-radius: 8px; padding: 0.5em 0.8em; margin: 0.6em 0; }
+.paper code { background: var(--soft); border-radius: 4px; padding: 0 0.3em; font-size: 0.92em; }
+.paper pre { background: var(--soft); border-radius: 8px; padding: 0.7em 0.9em; overflow: auto; font-size: 0.85rem; line-height: 1.6; white-space: pre-wrap; }
+.paper a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.paper .tbl { overflow-x: auto; margin: 0.6em 0; }
+.paper table { border-collapse: collapse; width: 100%; font-size: 0.9rem; line-height: 1.6; }
+.paper th { background: var(--accent-soft); color: var(--accent); font-weight: 700; text-align: left; white-space: nowrap; }
+.paper th, .paper td { border: 1px solid var(--line); padding: 0.35em 0.6em; vertical-align: top; }
+.paper td { min-width: 13em; }
+.paper .nw { white-space: nowrap; min-width: 0; }
+.paper mark.todo { background: var(--warn-soft); color: var(--warn); font-weight: 700; border-radius: 4px; padding: 0 0.35em; }
+.paper mark.kari { background: var(--soft); color: var(--muted); font-weight: 700; border-radius: 4px; padding: 0 0.35em; font-size: 0.85em; }
+.paper .box { display: inline-block; width: 1em; height: 1em; border: 2px solid var(--line-strong); border-radius: 3px; margin-right: 0.4em; vertical-align: -0.12em; }
+.paper .box.on { background: var(--accent); border-color: var(--accent); }
+.filerow { display: flex; align-items: center; gap: 0.6em; padding: 0.45em 0.2em; border-top: 1px solid var(--line); min-width: 0; }
+.filerow:first-child { border-top: 0; }
+.filerow .nm { flex: 1; min-width: 0; word-break: break-all; line-height: 1.5; }
+
 /* プログラム応募タブの AI 結果（最小マークダウン表示） */
 .md-lite h3 { font-size: 1.15rem; font-weight: 700; margin: 1.1em 0 0.3em; }
 .md-lite h3:first-child { margin-top: 0; }
 .md-lite h4 { font-size: 1.02rem; font-weight: 700; margin: 0.9em 0 0.2em; }
+
+@media (max-width: 480px) {
+  .gauge { width: 72px; height: 72px; }
+  .gauge .n { font-size: 1.3rem; }
+}

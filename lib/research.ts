@@ -43,7 +43,7 @@ async function ensureKeywords(): Promise<string[]> {
   const hash = profileHash();
   if (s.keywords.length > 0 && s.keywordsProfileHash === hash) return s.keywords;
 
-  log("プロフィールから検索キーワードを生成中…");
+  log("調べる言葉を決めています…");
   const prompt = `以下は補助金を探している人のプロフィールです。
 Jグランツ（国の補助金ポータル）のキーワード検索に使う、日本語の検索語を 14 個作ってください。
 
@@ -67,7 +67,7 @@ ${getProfile()}
 
 /** Web 追加調査（自治体・民間財団など jGrants に載らないもの） */
 async function webResearch(prefectures: string[]): Promise<Candidate[]> {
-  log("Web で自治体・財団系の補助金を追加調査中（codex --search）…");
+  log("Web で、市や町・財団の補助金を探しています…");
   const prompt = `あなたは補助金リサーチャーです。ライブ Web 検索を使って、以下のプロフィールの人が **今（${today()} 時点）申請できる** 補助金・助成金・給付金を探してください。
 特に Jグランツに載りにくいもの（${prefectures.join("・")} の自治体制度、市区町村の子育て・住宅・省エネ・移住支援、民間財団の助成）を優先します。
 
@@ -105,7 +105,7 @@ ${getProfile()}
       };
     });
   } catch (e) {
-    log(`Web 追加調査は失敗（スキップ）: ${(e as Error).message}`);
+    log(`Web では見つけられませんでした（先へ進みます）: ${(e as Error).message}`);
     return [];
   }
 }
@@ -212,7 +212,8 @@ export async function runResearch(trigger: "manual" | "daily" = "manual"): Promi
     const keywords = await ensureKeywords();
 
     job.phase = "Jグランツ検索";
-    const { candidates: jg, fetched } = await collectCandidates(keywords, settings.prefectures, log);
+    const { candidates: jg, fetched, down } = await collectCandidates(keywords, settings.prefectures, log);
+    if (down) log("国の補助金サイト（Jグランツ）につながりませんでした。Web で見つかる分だけで進めます。");
     log(`Jグランツ: 受付中の候補 ${jg.length}件`);
 
     let all: Candidate[] = jg;
@@ -252,7 +253,7 @@ export async function runResearch(trigger: "manual" | "daily" = "manual"): Promi
       date: today(),
       generatedAt: new Date().toISOString(),
       proposals,
-      stats: { fetched, newScored: fresh.length, keywords },
+      stats: { fetched, newScored: fresh.length, keywords, jgrantsDown: down },
     };
     writeJSON(paths.proposalFile(day.date), day);
     saveSettings({ lastRunAt: day.generatedAt });

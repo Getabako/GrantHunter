@@ -60,7 +60,7 @@ export type ProposalDay = {
   date: string;
   generatedAt: string;
   proposals: Proposal[];
-  stats: { fetched: number; newScored: number; keywords: string[] };
+  stats: { fetched: number; newScored: number; keywords: string[]; jgrantsDown?: boolean };
 };
 
 export type Decision = {
@@ -95,6 +95,21 @@ export type ApplicationStatus = {
   log: string[];
   deadline: string | null;
   url: string;
+};
+
+/** 画面に渡す形（場所は短い呼び名、できた書類の数と「要確認」の数つき） */
+export type ApplicationView = ApplicationStatus & {
+  folderLabel: string;
+  docCount: number;
+  todoCount: number;
+};
+
+/** できあがった書類 1 つ */
+export type DocFile = {
+  name: string; // 04_作成書類 からの相対パス
+  label: string;
+  kind: "文章" | "Word" | "Excel" | "PDF" | "そのほか";
+  readable: boolean; // 画面の中で読めるか
 };
 
 export type ResearchJob = {

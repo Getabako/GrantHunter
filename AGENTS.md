@@ -33,7 +33,10 @@
 - `lib/programs/` — 「質問に答えて応募書類を作る」型プログラムのテンプレート（`types.ts` / `ashioto2026.ts` / `index.ts`）。ASHIOTO -足音- 2026 の 28 問・審査観点・assist / review / judge プロンプトを収録（旧 AshiotoDoc を統合）
 - `lib/entries.ts` — 応募回答の保存（`entries/<programId>/<id>.json`、旧 `~/.ashioto-doc/documents` を初回取り込み）、AI ジョブ（globalThis のジョブ表を 3 秒ポーリング）、申請フォルダへの書き出し
 - `app/programs-tab.tsx` — 「プログラム応募」タブの UI（セクション別フォーム・必須進捗・条件表示・AI 補完・採択レビュー・審査員採点・書き出し）
-- `app/page.tsx` — 1 ページ 5 タブ（提案・申請フォルダ・プログラム応募・プロフィール・設定）
+- `app/page.tsx` — 1 ページ。上に「1 事業のこと・2 補助金・3 書類」の 3 つの段階と、「プログラム応募」「設定」。最初の入力フォーム、調べている間の段階表示、補助金のカード（合う度の輪・上限・締切・地域）、書類のカードと画面内の書類ビューア
+- `app/icons.tsx` — 線のアイコンと回る輪（絵文字は使わない。`app/icon.tsx` という名前は Next.js のファビコン用に予約されているので使わない）
+- `app/md.ts` — できあがった書類（Markdown）を、記号を出さずに読める形へ直す。【要確認】【仮】は色つきの印になる
+- `app/api/applications/docs` — できあがった書類の一覧と中身（見るだけ。フォルダの場所は `hidePaths` で短い呼び名に置きかえる）
 - `scripts/daily.mjs` — 外部から定時実行するためのスクリプト
 - `scripts/install-launchd.sh` — macOS 常駐化
 - `scripts/setup-jgrants-mcp.sh` — 公式 MCP サーバーを codex に登録（任意）
@@ -44,7 +47,10 @@
 - 絵文字は UI・文書・コミットのどこにも使わない
 - 日本語の可読性: 本文 17px、行間 1.9、字間 0.04em（globals.css）
 - 採点キャッシュはプロフィールのハッシュ付き。プロフィールを変えると自動で再採点される
-- 「見送り」は `decisions.json` に残り以後の提案から除外。取り消したいときはそのファイルから該当 id を消す
+- 「見送る」は `decisions.json` に残り以後の提案から除外。直後なら画面の「元に戻す」で取り消せる（`POST /api/decide` の `decision:"undo"`）
+- 画面にユーザー名入りの場所・英語まじりの原因の行・alert/confirm を出さない。場所は `displayPath` / `hidePaths`（`lib/paths.ts`）、エラーは日本語の案内だけ（原因の行は「くわしい記録」の中）
+- 押せるもの（`.btn` `.tab` `.choice` `.doctab`）は色と下のふち、押せない札（`.chip` `.fact` `.note`）は平らな四角、入力欄は内側にへこんだ形。Tailwind の `ring` と名前がぶつかるので、輪の図は `.gauge`
+- 国の補助金サイト（Jグランツ）につながらない日は、Web で見つけた分だけを出し、その旨を画面に出す（`stats.jgrantsDown`）
 
 <!-- BEGIN:nextjs-agent-rules -->
 
